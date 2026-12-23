@@ -11,6 +11,8 @@ export class SidebarManager {
 
     this.containerEl = document.getElementById('discussion-list');
     this.searchInputEl = document.getElementById('sidebar-search-input');
+    this.searchRowEl = document.getElementById('sidebar-search');
+    this.searchBtnEl = document.getElementById('btn-sidebar-search');
     
     // Discussion actions
     this.sidebarNewBtnEl = document.getElementById('btn-sidebar-new');
@@ -57,6 +59,33 @@ export class SidebarManager {
     if (this.toggleBtnEl && this.sidebarEl) {
       this.toggleBtnEl.addEventListener('click', () => {
         this.sidebarEl.classList.toggle('mobile-open');
+      });
+
+      // The drawer covers its own button on phones, so a tap outside closes it
+      document.addEventListener('click', (e) => {
+        // composedPath, because opening a folder re-renders the list and detaches the clicked button
+        const inside = e.composedPath().some(
+          (el) => el.matches && el.matches('.sidebar, #btn-toggle-sidebar, dialog, .win98-modal-overlay, .win98-context-menu')
+        );
+        if (!inside) {
+          this.sidebarEl.classList.remove('mobile-open');
+        }
+      });
+    }
+
+    // Search field, opened from its button; closing it clears the search
+    if (this.searchBtnEl && this.searchRowEl) {
+      this.searchBtnEl.addEventListener('click', () => {
+        const open = this.searchRowEl.hidden;
+        this.searchRowEl.hidden = !open;
+        this.searchBtnEl.setAttribute('aria-expanded', String(open));
+        if (open) {
+          this.searchInputEl.focus();
+        } else {
+          this.searchInputEl.value = '';
+          this.searchQuery = '';
+          this.render();
+        }
       });
     }
 
@@ -163,7 +192,7 @@ export class SidebarManager {
       const newProject = await api.createProject(name);
       this.closeNewProjectModal();
       if (window.showToast) {
-        window.showToast(`Project "${name}" berhasil dibuat!`, 'icon-folder');
+        window.showToast('Project dibuat');
       }
       this.expandedProjects.add(newProject.id); // Auto expand new project
       await this.loadDiscussions();
@@ -183,7 +212,7 @@ export class SidebarManager {
       this.inputEditTitleEl.value = discussion.title || '';
       
       // Populate project select options
-      this.selectEditProjectEl.innerHTML = '<option value="">-- Uncategorized --</option>';
+      this.selectEditProjectEl.innerHTML = '<option value="">Uncategorized</option>';
       this.projects.forEach(p => {
         const option = document.createElement('option');
         option.value = p.id;
@@ -221,7 +250,7 @@ export class SidebarManager {
       await api.updateDiscussion(this.editingDiscussionId, title, projectId);
       this.closeEditDiscussionModal();
       if (window.showToast) {
-        window.showToast(`Diskusi "${title}" berhasil diupdate!`, 'icon-floppy');
+        window.showToast('Diskusi disimpan');
       }
       if (projectId) {
         this.expandedProjects.add(projectId);
@@ -246,7 +275,7 @@ export class SidebarManager {
       this.inputTitleEl.value = '';
       
       // Populate project select options
-      this.selectProjectEl.innerHTML = '<option value="">-- Uncategorized --</option>';
+      this.selectProjectEl.innerHTML = '<option value="">Uncategorized</option>';
       this.projects.forEach(p => {
         const option = document.createElement('option');
         option.value = p.id;
@@ -278,7 +307,7 @@ export class SidebarManager {
       const newDiscussion = await api.createDiscussion(title, projectId);
       this.closeNewDiscussionModal();
       if (window.showToast) {
-        window.showToast(`Diskusi "${title}" berhasil dibuat!`, 'icon-new-doc');
+        window.showToast('Diskusi dibuat');
       }
       if (projectId) {
         this.expandedProjects.add(projectId); // Auto expand project if discussion is added there
@@ -351,7 +380,7 @@ export class SidebarManager {
     const current = this.discussions.find((d) => d.id === this.activeDiscussionId);
     const titleText = current ? current.title : '';
     const confirmDelete = window.showConfirm
-      ? await window.showConfirm(`Apakah Anda yakin ingin menghapus diskusi <b>"${titleText}"</b>?`, 'BahasIde - Hapus Diskusi', 'icon-trash')
+      ? await window.showConfirm(`<b>${titleText}</b> dan semua isinya akan dihapus.`, 'Hapus diskusi?', 'Hapus')
       : confirm(`Apakah Anda yakin ingin menghapus diskusi "${titleText}"?`);
     
     if (!confirmDelete) return;
@@ -360,7 +389,7 @@ export class SidebarManager {
       await api.deleteDiscussion(this.activeDiscussionId);
       this.activeDiscussionId = null;
       if (window.showToast) {
-        window.showToast(`Diskusi "${titleText}" berhasil dihapus`, 'icon-trash');
+        window.showToast('Diskusi dihapus');
       }
       await this.loadDiscussions();
     } catch (err) {
@@ -373,7 +402,7 @@ export class SidebarManager {
     if (!project) return;
     
     const confirmDelete = window.showConfirm
-      ? await window.showConfirm(`Apakah Anda yakin ingin menghapus Project <b>"${project.name}"</b> dan semua diskusi di dalamnya?`, 'BahasIde - Hapus Project', 'icon-trash')
+      ? await window.showConfirm(`<b>${project.name}</b> dan semua diskusi di dalamnya akan dihapus.`, 'Hapus project?', 'Hapus')
       : confirm(`Apakah Anda yakin ingin menghapus Project "${project.name}" beserta isinya?`);
     
     if (!confirmDelete) return;
@@ -381,7 +410,7 @@ export class SidebarManager {
     try {
       await api.deleteProject(projectId);
       if (window.showToast) {
-        window.showToast(`Project "${project.name}" berhasil dihapus`, 'icon-trash');
+        window.showToast('Project dihapus');
       }
       // if active discussion was inside this project, clear it
       const activeDisc = this.discussions.find(d => d.id === this.activeDiscussionId);
@@ -402,27 +431,36 @@ export class SidebarManager {
     const unansQ = d.unanswered_questions || 0;
     const ansQ = totalQ - unansQ;
 
-    let badgeHtml = '';
-    if (totalQ === 0) {
-      badgeHtml = `<span class="win98-badge badge-neutral">Draft</span>`;
-    } else if (unansQ > 0) {
-      badgeHtml = `<span class="win98-badge badge-warning">${ansQ}/${totalQ}</span>`;
-    } else {
-      badgeHtml = `<span class="win98-badge badge-success">✓ (${totalQ})</span>`;
-    }
-
-    const dateStr = d.created_at ? new Date(d.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '';
+    // Only an unfinished discussion shows its progress
+    const badgeHtml = unansQ > 0
+      ? `<span class="discussion-progress" title="${ansQ} dari ${totalQ} terjawab">${ansQ}/${totalQ}</span>`
+      : '';
 
     return `
-      <div class="discussion-item ${isActive ? 'active' : ''}" data-id="${d.id}" style="margin-left: 12px;">
-        <div class="discussion-title" style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-          <div style="display: flex; align-items: center; gap: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-            <svg class="win98-icon" style="flex-shrink: 0; width: 14px; height: 14px;"><use href="#icon-new-doc"/></svg>
-            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px;">${escapeHtml(d.title)}</span>
-          </div>
-          ${badgeHtml}
+      <button type="button" class="discussion-item ${isActive ? 'active' : ''}" data-id="${d.id}">
+        <span class="discussion-title">${escapeHtml(d.title)}</span>
+        ${badgeHtml}
+      </button>
+    `;
+  }
+
+  renderFolder(id, name, isExpanded, items) {
+    const menuHtml = id === 'uncategorized'
+      ? ''
+      : `<button type="button" class="icon-btn folder-menu" data-action="open-menu" aria-label="Menu ${name}"><svg class="win98-icon" aria-hidden="true"><use href="#icon-dots"/></svg></button>`;
+
+    return `
+      <div class="project-folder" data-project-id="${id}">
+        <div class="project-folder-header" data-project-id="${id}">
+          <button type="button" class="folder-toggle" aria-expanded="${isExpanded ? 'true' : 'false'}">
+            <svg class="win98-icon" aria-hidden="true"><use href="#${isExpanded ? 'icon-down' : 'icon-right'}"/></svg>
+            <span>${name}</span>
+          </button>
+          ${menuHtml}
         </div>
-        <div class="time-text" style="margin-top: 2px;">${dateStr}</div>
+        <div class="project-folder-content" style="display: ${isExpanded ? 'block' : 'none'};">
+          ${items.length === 0 ? '<div class="list-note">Kosong</div>' : items.map(d => this.renderDiscussionItem(d)).join('')}
+        </div>
       </div>
     `;
   }
@@ -434,10 +472,7 @@ export class SidebarManager {
 
     if (!hasData) {
       this.containerEl.innerHTML = `
-        <div style="padding: 16px; text-align: center; color: #808080;">
-          (Belum ada data)<br>
-          <small>Buat Project atau Diskusi baru.</small>
-        </div>
+        <div class="list-note">Belum ada diskusi</div>
       `;
       return;
     }
@@ -448,9 +483,7 @@ export class SidebarManager {
 
     if (this.searchQuery && listToRender.length === 0) {
       this.containerEl.innerHTML = `
-        <div style="padding: 12px; text-align: center; color: #808080; font-size: 11px;">
-          Tidak ada diskusi cocok dengan "${escapeHtml(this.searchQuery)}"
-        </div>
+        <div class="list-note">Tidak ada yang cocok</div>
       `;
       return;
     }
@@ -483,40 +516,14 @@ export class SidebarManager {
 
       const isExpanded = this.expandedProjects.has(p.id) || (this.searchQuery && items.length > 0);
       
-      html += `
-        <div class="project-folder" data-project-id="${p.id}">
-          <div class="project-folder-header" data-project-id="${p.id}">
-            <div style="display: flex; align-items: center; gap: 4px;">
-              <span style="font-family: monospace; font-size: 10px; width: 12px; display: inline-block; text-align: center;">${isExpanded ? '[-]' : '[+]'}</span>
-              <svg class="win98-icon" style="width: 16px; height: 16px;"><use href="${isExpanded ? '#icon-folder-open' : '#icon-folder'}"/></svg>
-              <strong>${escapeHtml(p.name)}</strong>
-            </div>
-          </div>
-          <div class="project-folder-content" style="display: ${isExpanded ? 'block' : 'none'};">
-            ${items.length === 0 ? '<div style="padding: 4px 12px; font-size: 10px; color: #808080; font-style: italic;">(kosong)</div>' : items.map(d => this.renderDiscussionItem(d)).join('')}
-          </div>
-        </div>
-      `;
+      html += this.renderFolder(p.id, escapeHtml(p.name), isExpanded, items);
     });
 
     // Render Uncategorized
     const uncategorizedItems = grouped.uncategorized;
     if (uncategorizedItems.length > 0 || (!this.searchQuery && this.projects.length === 0)) {
        const isExpanded = this.expandedProjects.has('uncategorized') || this.searchQuery;
-       html += `
-        <div class="project-folder" data-project-id="uncategorized">
-          <div class="project-folder-header" data-project-id="uncategorized">
-            <div style="display: flex; align-items: center; gap: 4px;">
-              <span style="font-family: monospace; font-size: 10px; width: 12px; display: inline-block; text-align: center;">${isExpanded ? '[-]' : '[+]'}</span>
-              <svg class="win98-icon" style="width: 16px; height: 16px;"><use href="${isExpanded ? '#icon-folder-open' : '#icon-folder'}"/></svg>
-              <strong>Uncategorized</strong>
-            </div>
-          </div>
-          <div class="project-folder-content" style="display: ${isExpanded ? 'block' : 'none'};">
-            ${uncategorizedItems.length === 0 ? '<div style="padding: 4px 12px; font-size: 10px; color: #808080; font-style: italic;">(kosong)</div>' : uncategorizedItems.map(d => this.renderDiscussionItem(d)).join('')}
-          </div>
-        </div>
-      `;
+       html += this.renderFolder('uncategorized', 'Uncategorized', isExpanded, uncategorizedItems);
     }
 
     this.containerEl.innerHTML = html;

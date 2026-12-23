@@ -6,100 +6,43 @@
   <title>BahasIde - Register</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/win98.css">
-  <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
 
-  <!-- Win98 Retro Pixel Art SVG Symbols -->
-  <svg style="display: none;">
-    <symbol id="icon-new-doc" viewBox="0 0 16 16">
-      <path d="M3 1h7l4 4v10H3z" fill="#FFFFFF"/>
-      <path d="M3 1h7v4h4v10H3z" fill="none" stroke="#000000" stroke-width="1"/>
-      <path d="M10 1l4 4h-4z" fill="#DFDFDF"/>
-      <path d="M6 7h4v2H6zM8 5v6H7V5z" fill="#008000"/>
-    </symbol>
-    <symbol id="icon-info" viewBox="0 0 16 16">
-      <circle cx="8" cy="8" r="7" fill="#000080" />
-      <path d="M7 4h2v2H7zM7 7h2v5H7z" fill="#FFFFFF" />
-    </symbol>
-    <symbol id="icon-warning" viewBox="0 0 16 16">
-      <path d="M8 1l7 14H1z" fill="#FFCC00" />
-      <path d="M8 1l7 14H1z" fill="none" stroke="#000000" stroke-width="1" />
-      <path d="M7 5h2v5H7zM7 11h2v2H7z" fill="#000000" />
-    </symbol>
-  </svg>
+  <main class="auth">
+    <h1>Daftar</h1>
 
-  <div class="win98-window" style="width: 360px;">
-    <div class="win98-titlebar">
-      <div class="win98-titlebar-text">
-        <span style="background:#C0C0C0; color:#000080; padding:0 3px; font-weight:bold; font-size:12px;">BI</span>
-        <span>BahasIde - Buat Akun Baru</span>
-      </div>
-      <div class="win98-titlebar-controls">
-        <button class="win98-btn-titlebar" id="btn-help-register">?</button>
-      </div>
-    </div>
+    <form id="register-form">
+      <div id="auth-error" class="auth-error" role="alert" style="display: none;"></div>
 
-    <form id="register-form" class="win98-modal-body">
-      <div style="display: flex; gap: 12px; align-items: center;">
-        <div style="display: flex; align-items: center;">
-          <svg class="win98-icon" style="width: 32px; height: 32px;"><use href="#icon-new-doc"/></svg>
-        </div>
-        <div>
-          <div style="font-weight: bold; font-size: 16px; margin-bottom: 4px;">Pendaftaran User</div>
-          <div style="color: #444; font-size: 12px;">Buat akun untuk menyimpan sesi brainstorming kamu secara terpisah.</div>
-        </div>
+      <div>
+        <label class="label" for="username">Username</label>
+        <input id="username" class="win98-input" type="text" required autofocus autocomplete="username">
       </div>
 
-      <div id="auth-error" style="display: none; background: #FFE0E0; border: 1px solid #CC0000; color: #CC0000; padding: 4px 6px; font-size: 12px;"></div>
-
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        <label for="username" style="font-weight: bold;">Username:</label>
-        <input type="text" id="username" class="win98-input" required autofocus autocomplete="username">
+      <div>
+        <label class="label" for="password">Password</label>
+        <input id="password" class="win98-input" type="password" required autocomplete="new-password">
       </div>
 
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        <label for="password" style="font-weight: bold;">Password:</label>
-        <input type="password" id="password" class="win98-input" required autocomplete="new-password">
+      <div>
+        <label class="label" for="confirm-password">Ulangi password</label>
+        <input id="confirm-password" class="win98-input" type="password" required autocomplete="new-password">
       </div>
 
-      <div style="display: flex; flex-direction: column; gap: 4px;">
-        <label for="confirm-password" style="font-weight: bold;">Konfirmasi Password:</label>
-        <input type="password" id="confirm-password" class="win98-input" required autocomplete="new-password">
-      </div>
-
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px;">
-        <a href="/login.html" style="color: #0000FF; text-decoration: underline; font-size: 12px;">Sudah punya akun? Masuk</a>
-        <button type="submit" class="win98-btn default" style="width: 90px; font-weight: bold;">Daftar</button>
-      </div>
+      <button type="submit" class="win98-btn default">Daftar</button>
+      <a href="/login.html" class="text-link">Masuk</a>
     </form>
-
-    <div class="win98-statusbar">
-      <div class="win98-status-segment" style="flex: 1;">BahasIde v1.0 — Socrates Brainstorming</div>
-    </div>
-  </div>
+  </main>
 
   <!-- Modal: Alert / Message Box -->
   <div class="win98-modal-overlay" id="modal-alert" style="display: none;">
-    <div class="win98-window" style="width: 320px;">
-      <div class="win98-titlebar">
-        <div class="win98-titlebar-text" id="modal-alert-title">BahasIde - Informasi</div>
-        <button class="win98-btn-titlebar modal-close-btn" id="modal-alert-close-top">✕</button>
-      </div>
-      <div class="win98-modal-body">
-        <div style="display: flex; gap: 12px; align-items: center;">
-          <div id="modal-alert-icon" style="display: flex; align-items: center;">
-            <svg class="win98-icon" style="width: 28px; height: 28px;">
-              <use href="#icon-info" />
-            </svg>
-          </div>
-          <div id="modal-alert-msg" style="font-size: 11px; flex: 1;">(Informasi)</div>
-        </div>
-        <div style="display: flex; justify-content: flex-end; margin-top: 12px;">
-          <button class="win98-btn default modal-close-btn" id="modal-btn-alert-ok" style="width: 70px;">OK</button>
-        </div>
+    <div class="win98-window" role="alertdialog" aria-label="Informasi">
+      <div id="modal-alert-msg"></div>
+      <div class="modal-actions">
+        <button type="button" class="win98-btn default modal-close-btn" id="modal-btn-alert-ok">OK</button>
       </div>
     </div>
   </div>

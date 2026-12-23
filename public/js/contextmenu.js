@@ -1,4 +1,4 @@
-// BahasIde Custom Win98 Context Menu Manager
+// BahasIde context menu: right click, or the dots button on a message or project
 
 export class ContextMenuManager {
   constructor(sidebarManager, chatManager) {
@@ -29,6 +29,22 @@ export class ContextMenuManager {
       this.handleRightClick(e);
     });
 
+    // Dots button opens the same menu. Capture phase, so the bubble or folder behind it does not react
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action="open-menu"]');
+      const isOpen = this.menuEl.style.display === 'block';
+      if (btn) {
+        e.stopPropagation();
+        const box = btn.getBoundingClientRect();
+        this.handleRightClick({ target: btn, clientX: box.left, clientY: box.bottom });
+      } else if (isOpen && window.innerWidth <= 650 && !this.menuEl.contains(e.target)) {
+        // On phones the menu is a sheet: a tap beside it only closes it
+        e.stopPropagation();
+        e.preventDefault();
+        this.hide();
+      }
+    }, true);
+
     // Hide context menu on left click anywhere
     document.addEventListener('click', () => {
       this.hide();
@@ -54,8 +70,7 @@ export class ContextMenuManager {
 
       if (msg) {
         menuItems.push({
-          label: 'Jawab / Reply',
-          icon: 'icon-new-doc',
+          label: 'Jawab',
           action: () => {
             if (msg.type === 'question') {
               this.chatManager.setReplyTarget(msg);
@@ -65,22 +80,27 @@ export class ContextMenuManager {
           },
         });
 
+        if (msg.references && msg.references.length > 0) {
+          menuItems.push({
+            label: `Referensi (${msg.references.length})`,
+            action: () => this.chatManager.toggleReferences(msg.id),
+          });
+        }
+
         if (msg.type === 'answer') {
           menuItems.push({
-            label: 'Tambah Referensi Link',
-            icon: 'icon-link',
+            label: 'Tambah referensi',
             action: () => this.chatManager.openRefModal(msg.id),
           });
         }
 
         menuItems.push({
-          label: 'Salin Teks Pesan',
-          icon: 'icon-floppy',
+          label: 'Salin',
           action: async () => {
             try {
               await navigator.clipboard.writeText(msg.content);
               if (window.showToast) {
-                window.showToast('Teks berhasil disalin!', 'icon-floppy');
+                window.showToast('Disalin');
               }
             } catch (err) {
               console.error(err);
@@ -89,11 +109,10 @@ export class ContextMenuManager {
         });
 
         menuItems.push({
-          label: 'Edit Pesan',
-          icon: 'icon-floppy', // can be another icon but floppy is okay or icon-new-doc
+          label: 'Edit',
           action: async () => {
             const newContent = window.showPrompt 
-              ? await window.showPrompt('Edit pesan:', 'BahasIde - Edit Pesan', 'icon-floppy', msg.content)
+              ? await window.showPrompt('Edit pesan', msg.content)
               : prompt('Edit pesan:', msg.content);
             if (newContent !== null && newContent.trim() !== '' && newContent !== msg.content) {
               this.chatManager.editMessage(msg.id, newContent.trim());
@@ -104,8 +123,8 @@ export class ContextMenuManager {
         menuItems.push({ divider: true });
 
         menuItems.push({
-          label: 'Hapus Pesan',
-          icon: 'icon-trash',
+          label: 'Hapus',
+          danger: true,
           action: () => this.chatManager.deleteMessage(msg.id),
         });
       }
@@ -115,20 +134,17 @@ export class ContextMenuManager {
 
       if (discussion) {
         menuItems.push({
-          label: 'Buka Diskusi Ini',
-          icon: 'icon-folder',
+          label: 'Buka',
           action: () => this.sidebarManager.selectDiscussion(discussionId),
         });
 
         menuItems.push({
-          label: 'Edit Diskusi (Pindah Project)',
-          icon: 'icon-floppy', // or maybe something like edit icon
+          label: 'Edit',
           action: () => this.sidebarManager.openEditDiscussionModal(discussionId),
         });
 
         menuItems.push({
-          label: 'Export Diskusi Ini',
-          icon: 'icon-floppy',
+          label: 'Export',
           action: () => {
             this.sidebarManager.selectDiscussion(discussionId);
             this.chatManager.openExportModal();
@@ -138,8 +154,8 @@ export class ContextMenuManager {
         menuItems.push({ divider: true });
 
         menuItems.push({
-          label: 'Hapus Diskusi Ini',
-          icon: 'icon-trash',
+          label: 'Hapus',
+          danger: true,
           action: () => {
             this.sidebarManager.selectDiscussion(discussionId);
             this.sidebarManager.handleDeleteDiscussion();
@@ -154,8 +170,7 @@ export class ContextMenuManager {
         const project = this.sidebarManager.projects ? this.sidebarManager.projects.find((p) => p.id === projectId) : null;
         if (project) {
           menuItems.push({
-            label: 'Tambah Diskusi ke Project Ini',
-            icon: 'icon-new-doc',
+            label: 'Tambah diskusi',
             action: () => {
               this.sidebarManager.openNewDiscussionModal();
               if (this.sidebarManager.selectProjectEl) {
@@ -167,8 +182,8 @@ export class ContextMenuManager {
           menuItems.push({ divider: true });
 
           menuItems.push({
-            label: 'Hapus Project Ini',
-            icon: 'icon-trash',
+            label: 'Hapus',
+            danger: true,
             action: () => {
               this.sidebarManager.handleDeleteProject(projectId);
             }
@@ -178,14 +193,12 @@ export class ContextMenuManager {
     } else {
       // General App Background Context Menu
       menuItems.push({
-        label: '+ Diskusi Baru',
-        icon: 'icon-new-doc',
+        label: 'Diskusi baru',
         action: () => this.sidebarManager.openNewDiscussionModal(),
       });
 
       menuItems.push({
-        label: 'Export Diskusi Saat Ini',
-        icon: 'icon-floppy',
+        label: 'Export',
         action: () => this.chatManager.openExportModal(),
       });
 
@@ -193,7 +206,6 @@ export class ContextMenuManager {
 
       menuItems.push({
         label: 'Bantuan',
-        icon: 'icon-help',
         action: () => {
           const btnHelp = document.getElementById('btn-help');
           if (btnHelp) btnHelp.click();
@@ -201,8 +213,7 @@ export class ContextMenuManager {
       });
 
       menuItems.push({
-        label: 'Logout Akun',
-        icon: 'icon-logout',
+        label: 'Logout',
         action: () => {
           const btnLogout = document.getElementById('btn-logout');
           if (btnLogout) btnLogout.click();
@@ -224,10 +235,7 @@ export class ContextMenuManager {
           return `<div class="win98-context-menu-divider"></div>`;
         }
         return `
-          <div class="win98-context-menu-item">
-            <svg class="win98-icon"><use href="#${item.icon}"/></svg>
-            <span>${item.label}</span>
-          </div>
+          <button type="button" class="win98-context-menu-item ${item.danger ? 'danger' : ''}">${item.label}</button>
         `;
       })
       .join('');

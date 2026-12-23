@@ -1,13 +1,12 @@
 import { api } from './api.js';
 
 export class ChatManager {
-  constructor(onStatsUpdate) {
+  constructor() {
     this.currentDiscussion = null;
     this.messages = [];
     this.currentFilter = 'all';
     this.currentMode = 'jawab'; // 'tanya' or 'jawab'
     this.replyTarget = null; // { id, content } or null
-    this.onStatsUpdate = onStatsUpdate;
 
     this.activeRefMsgId = null; // Stores message ID when adding reference
     this.ideFinalManager = null; // Set externally after construction
@@ -15,13 +14,13 @@ export class ChatManager {
     // DOM Elements
     this.chatContainerEl = document.getElementById('chat-container');
     this.headerTitleEl = document.getElementById('discussion-header-title');
-    this.headerDateEl = document.getElementById('discussion-header-date');
 
     // Filter radios
     this.filterAllEl = document.getElementById('filter-all');
     this.filterAnsweredEl = document.getElementById('filter-answered');
     this.filterUnansweredEl = document.getElementById('filter-unanswered');
-    this.filterStatsEl = document.getElementById('filter-stats-text');
+    this.filterChipEl = document.getElementById('filter-chip');
+    this.filterChipTextEl = document.getElementById('filter-chip-text');
 
     // Input & Mode
     this.radioTanyaEl = document.getElementById('mode-tanya');
@@ -50,7 +49,6 @@ export class ChatManager {
     this.modalAlertEl = document.getElementById('modal-alert');
     this.modalAlertMsgEl = document.getElementById('modal-alert-msg');
     this.btnAlertOkEl = document.getElementById('modal-btn-alert-ok');
-    this.btnAlertTopCloseEl = document.getElementById('modal-alert-close-top');
 
     this.initEvents();
   }
@@ -81,10 +79,20 @@ export class ChatManager {
           if (this.filterAllEl && this.filterAllEl.checked) this.currentFilter = 'all';
           if (this.filterAnsweredEl && this.filterAnsweredEl.checked) this.currentFilter = 'answered';
           if (this.filterUnansweredEl && this.filterUnansweredEl.checked) this.currentFilter = 'unanswered';
+          // The filter sits in the menu, so say on the screen when messages are hidden
+          this.filterChipEl.hidden = this.currentFilter === 'all';
+          this.filterChipTextEl.textContent = this.currentFilter === 'answered' ? 'Terjawab' : 'Belum dijawab';
           this.loadMessages();
         });
       }
     });
+
+    if (this.filterChipEl) {
+      this.filterChipEl.addEventListener('click', () => {
+        this.filterAllEl.checked = true;
+        this.filterAllEl.dispatchEvent(new Event('change'));
+      });
+    }
 
     // Keyboard shortcuts: Alt+T for Mode Tanya, Alt+J for Mode Jawab
     window.addEventListener('keydown', (e) => {
@@ -150,7 +158,7 @@ export class ChatManager {
     if (this.ideFinalBtnEl) {
       this.ideFinalBtnEl.addEventListener('click', () => {
         if (!this.currentDiscussion) {
-          this.showAlert('Pilih diskusi terlebih dahulu sebelum membuka Ide Final.');
+          this.showAlert('Pilih diskusi terlebih dahulu.');
           return;
         }
         if (this.ideFinalManager) {
@@ -171,32 +179,10 @@ export class ChatManager {
     // Alert Modal events
     const closeAlert = () => this.closeAlert();
     if (this.btnAlertOkEl) this.btnAlertOkEl.addEventListener('click', closeAlert);
-    if (this.btnAlertTopCloseEl) this.btnAlertTopCloseEl.addEventListener('click', closeAlert);
 
     // Event Delegation on chat container for performance
     if (this.chatContainerEl) {
       this.chatContainerEl.addEventListener('click', async (e) => {
-        // Delete message button
-        const deleteBtn = e.target.closest('[data-action="delete-msg"]');
-        if (deleteBtn) {
-          e.stopPropagation();
-          const msgId = deleteBtn.getAttribute('data-msg-id');
-          if (msgId) this.deleteMessage(msgId);
-          return;
-        }
-
-        // Toggle references
-        const toggleRefBtn = e.target.closest('[data-action="toggle-refs"]');
-        if (toggleRefBtn) {
-          e.stopPropagation();
-          const msgId = toggleRefBtn.getAttribute('data-msg-id');
-          const refListEl = document.getElementById(`ref-list-${msgId}`);
-          if (refListEl) {
-            refListEl.style.display = refListEl.style.display === 'none' ? 'block' : 'none';
-          }
-          return;
-        }
-
         // Add reference
         const addRefBtn = e.target.closest('[data-action="add-ref"]');
         if (addRefBtn) {
@@ -212,7 +198,7 @@ export class ChatManager {
           e.stopPropagation();
           const refId = deleteRefSpan.getAttribute('data-ref-id');
           const confirmDelete = window.showConfirm
-            ? await window.showConfirm('Apakah Anda yakin ingin menghapus referensi link ini?', 'BahasIde - Hapus Referensi', 'icon-trash')
+            ? await window.showConfirm('', 'Hapus referensi?', 'Hapus')
             : confirm('Hapus referensi ini?');
           if (!confirmDelete) return;
 
@@ -247,7 +233,7 @@ export class ChatManager {
               // Add a quick highlight effect
               const originalBg = targetEl.style.backgroundColor;
               targetEl.style.transition = 'background-color 0.3s ease';
-              targetEl.style.backgroundColor = '#FFF099'; // subtle yellow highlight
+              targetEl.style.backgroundColor = '#F3E9CF';
               setTimeout(() => {
                 targetEl.style.backgroundColor = originalBg || '';
                 setTimeout(() => {
@@ -258,7 +244,19 @@ export class ChatManager {
           }
           return;
         }
+
+        // Empty state button
+        if (e.target.closest('[data-action="new-discussion"]')) {
+          document.getElementById('btn-sidebar-new').click();
+        }
       });
+    }
+  }
+
+  toggleReferences(msgId) {
+    const refListEl = document.getElementById(`ref-list-${msgId}`);
+    if (refListEl) {
+      refListEl.style.display = refListEl.style.display === 'none' ? 'block' : 'none';
     }
   }
 
@@ -280,16 +278,15 @@ export class ChatManager {
   setMode(mode) {
     this.currentMode = mode;
     if (mode === 'tanya') {
-      this.inputMessageEl.placeholder = 'Tulis pertanyaan kamu di sini...';
+      this.inputMessageEl.placeholder = 'Tulis pertanyaan';
       this.clearReplyTarget();
       if (this.radioTanyaEl) this.radioTanyaEl.checked = true;
     } else {
       this.inputMessageEl.placeholder = this.replyTarget
-        ? `Tulis jawaban untuk "${this.replyTarget.content.substring(0, 20)}..."`
-        : 'Tulis jawaban kamu di sini... (tanpa reply akan jadi Ide)';
+        ? 'Tulis jawaban'
+        : 'Tulis jawaban atau ide';
       if (this.radioJawabEl) this.radioJawabEl.checked = true;
     }
-    this.updateStats();
   }
 
   setReplyTarget(questionMsg) {
@@ -300,7 +297,7 @@ export class ChatManager {
     this.setMode('jawab');
 
     if (this.replyTargetBarEl && this.replyTargetTextEl) {
-      this.replyTargetTextEl.textContent = `Replying to: "${questionMsg.content}"`;
+      this.replyTargetTextEl.textContent = questionMsg.content;
       this.replyTargetBarEl.style.display = 'flex';
     }
     this.inputMessageEl.focus();
@@ -312,7 +309,7 @@ export class ChatManager {
       this.replyTargetBarEl.style.display = 'none';
     }
     if (this.currentMode === 'jawab') {
-      this.inputMessageEl.placeholder = 'Tulis jawaban kamu di sini... (tanpa reply akan jadi Ide)';
+      this.inputMessageEl.placeholder = 'Tulis jawaban atau ide';
     }
   }
 
@@ -321,13 +318,12 @@ export class ChatManager {
     this.clearReplyTarget();
 
     if (!discussion) {
-      if (this.headerTitleEl) this.headerTitleEl.textContent = 'Pilih diskusi di samping';
-      if (this.headerDateEl) this.headerDateEl.textContent = '';
+      if (this.headerTitleEl) this.headerTitleEl.textContent = '';
       if (this.chatContainerEl) {
         this.chatContainerEl.innerHTML = `
-          <div style="margin: auto; text-align: center; color: #808080;">
-            <h3>BahasIde</h3>
-            <p>Pilih atau buat diskusi baru untuk mulai brainstorming.</p>
+          <div class="chat-empty">
+            <p>Belum ada diskusi</p>
+            <button type="button" class="win98-btn" data-action="new-discussion">Buat diskusi</button>
           </div>
         `;
       }
@@ -335,15 +331,6 @@ export class ChatManager {
     }
 
     if (this.headerTitleEl) this.headerTitleEl.textContent = discussion.title;
-    if (this.headerDateEl) {
-      const dStr = new Date(discussion.created_at).toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      });
-      this.headerDateEl.textContent = `Dibuat: ${dStr}`;
-    }
-
     await this.loadMessages();
   }
 
@@ -353,7 +340,6 @@ export class ChatManager {
     try {
       this.messages = await api.getMessages(this.currentDiscussion.id, this.currentFilter);
       this.renderChat();
-      this.updateStats();
     } catch (err) {
       console.error('Failed to load messages:', err);
     }
@@ -393,7 +379,7 @@ export class ChatManager {
     try {
       await api.updateMessage(this.currentDiscussion.id, msgId, newContent);
       if (window.showToast) {
-        window.showToast('Pesan berhasil diedit', 'icon-floppy');
+        window.showToast('Pesan disimpan');
       }
       await this.loadMessages();
     } catch (err) {
@@ -405,10 +391,10 @@ export class ChatManager {
     if (!this.currentDiscussion || !msgId) return;
 
     const msg = this.messages ? this.messages.find((m) => m.id === msgId) : null;
-    const textSnippet = msg ? msg.content.substring(0, 30) : '';
+    const textSnippet = msg ? msg.content.substring(0, 80) : '';
 
     const confirmDel = window.showConfirm
-      ? await window.showConfirm(`Apakah Anda yakin ingin menghapus pesan: <b>"${escapeHtml(textSnippet)}..."</b>?`, 'BahasIde - Hapus Pesan', 'icon-trash')
+      ? await window.showConfirm(escapeHtml(textSnippet), 'Hapus pesan?', 'Hapus')
       : confirm('Hapus pesan ini?');
 
     if (!confirmDel) return;
@@ -416,7 +402,7 @@ export class ChatManager {
     try {
       await api.deleteMessage(this.currentDiscussion.id, msgId);
       if (window.showToast) {
-        window.showToast('Pesan berhasil dihapus', 'icon-trash');
+        window.showToast('Pesan dihapus');
       }
       if (this.replyTarget && this.replyTarget.id === msgId) {
         this.clearReplyTarget();
@@ -453,9 +439,9 @@ export class ChatManager {
         const textMd = await (await fetch(api.getExportUrl(this.currentDiscussion.id, 'md'))).text();
         await navigator.clipboard.writeText(textMd);
         if (window.showToast) {
-          window.showToast('Konten diskusi berhasil disalin ke clipboard!', 'icon-floppy');
+          window.showToast('Disalin');
         } else {
-          this.showAlert('Konten diskusi berhasil di-copy ke clipboard! Siap dipaste ke AI.');
+          this.showAlert('Disalin');
         }
       } catch (err) {
         this.showAlert('Gagal copy: ' + err.message);
@@ -463,7 +449,7 @@ export class ChatManager {
     } else {
       window.open(api.getExportUrl(this.currentDiscussion.id, format), '_blank');
       if (window.showToast) {
-        window.showToast(`Export .${format} sedang di-download...`, 'icon-floppy');
+        window.showToast(`Mengunduh .${format}`);
       }
     }
   }
@@ -496,7 +482,7 @@ export class ChatManager {
       await api.addReference(this.activeRefMsgId, url, title || undefined);
       this.closeRefModal();
       if (window.showToast) {
-        window.showToast('Referensi link berhasil ditambahkan!', 'icon-link');
+        window.showToast('Referensi ditambahkan');
       }
       await this.loadMessages();
     } catch (err) {
@@ -504,159 +490,61 @@ export class ChatManager {
     }
   }
 
-  updateStats() {
-    if (!this.messages) return;
-
-    const questions = this.messages.filter((m) => m.type === 'question');
-    const unanswered = questions.filter((q) => !q.answers_count || q.answers_count === 0);
-
-    if (this.filterStatsEl) {
-      this.filterStatsEl.textContent = `${questions.length} pertanyaan | ${unanswered.length} belum dijawab`;
-    }
-
-    if (this.onStatsUpdate) {
-      this.onStatsUpdate({
-        discussionTitle: this.currentDiscussion ? this.currentDiscussion.title : '-',
-        totalQuestions: questions.length,
-        unansweredQuestions: unanswered.length,
-        mode: this.currentMode,
-      });
-    }
-  }
-
   renderChat() {
     if (!this.chatContainerEl) return;
 
     if (this.messages.length === 0) {
-      this.chatContainerEl.innerHTML = `
-        <div style="margin: auto; text-align: center; color: #808080;">
-          <p>Belum ada pertanyaan atau ide di diskusi ini.</p>
-          <small>Gunakan mode <b>Tanya</b> untuk mengajukan pertanyaan baru, atau mode <b>Jawab</b> untuk nulis ide/jawaban.</small>
-        </div>
-      `;
+      this.chatContainerEl.innerHTML = '<div class="chat-empty"><p>Belum ada pesan</p></div>';
       return;
     }
 
-    let lastDateKey = '';
+    // Question the previous message belongs to: an answer right below it needs no quote
+    let threadId = null;
 
     this.chatContainerEl.innerHTML = this.messages
       .map((msg) => {
-        const msgDate = new Date(msg.created_at);
-        const dateKey = msgDate.toDateString();
-        let dateDividerHtml = '';
+        const when = new Date(msg.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+        const isQuestion = msg.type === 'question';
+        const isUnanswered = isQuestion && !msg.answers_count;
 
-        if (dateKey !== lastDateKey) {
-          lastDateKey = dateKey;
-          const label = formatDateDivider(msgDate);
-          dateDividerHtml = `
-            <div class="chat-date-divider">
-              <span>${label}</span>
-            </div>
-          `;
-        }
+        const quoteHtml = msg.reply_to_content && msg.reply_to_id !== threadId
+          ? `<button type="button" class="reply-quote-box" data-action="scroll-to" data-target-id="${msg.reply_to_id}" title="Lihat pertanyaan">${escapeHtml(msg.reply_to_content)}</button>`
+          : '';
+        threadId = isQuestion ? msg.id : msg.reply_to_id || null;
 
-        const timeStr = msgDate.toLocaleTimeString('id-ID', {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        const editedTag = msg.is_edited ? ' <span style="font-style:italic; font-size:9px; color:#808080;">(diedit)</span>' : '';
-
-        let bubbleHtml = '';
-
-        if (msg.type === 'question') {
-          const isUnanswered = !msg.answers_count || msg.answers_count === 0;
-          bubbleHtml = `
-            <div class="msg-bubble msg-question ${isUnanswered ? 'unanswered' : ''}" data-msg-id="${msg.id}">
-              <div class="msg-header-tag" style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                <div style="display: flex; align-items: center; gap: 4px;">
-                  <svg class="win98-icon"><use href="#icon-question"/></svg>
-                  <span>PERTANYAAN</span>
-                  ${isUnanswered ? '<span style="color:#CC0000; font-weight:bold;">(Belum Dijawab)</span>' : '<svg class="win98-icon"><use href="#icon-check"/></svg>'}
+        const refs = msg.references || [];
+        const refsHtml = refs.length > 0
+          ? `
+            <div class="ref-list" id="ref-list-${msg.id}" style="display: none;">
+              ${refs
+                .map(
+                  (ref) => `
+                <div class="ref-item">
+                  <a href="${escapeHtml(ref.url)}" target="_blank" class="ref-link">${escapeHtml(ref.title || ref.url)}</a>
+                  <button type="button" class="icon-btn" data-action="delete-ref" data-ref-id="${ref.id}" aria-label="Hapus referensi"><svg class="win98-icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
                 </div>
-                <button class="msg-delete-btn" data-action="delete-msg" data-msg-id="${msg.id}" title="Hapus Pesan">
-                  <svg class="win98-icon" style="width: 12px; height: 12px;"><use href="#icon-trash"/></svg>
-                </button>
-              </div>
+              `
+                )
+                .join('')}
+              <button type="button" class="ref-add-btn" data-action="add-ref" data-msg-id="${msg.id}">Tambah</button>
+            </div>
+          `
+          : '';
+
+        const kindClass = isQuestion ? 'msg-question' : msg.type === 'answer' ? 'msg-answer' : 'msg-idea';
+
+        return `
+          <div class="msg-bubble ${kindClass}" data-msg-id="${msg.id}" title="${when}${msg.is_edited ? ', diedit' : ''}">
+            <div class="msg-body">
+              ${quoteHtml}
+              ${kindClass === 'msg-idea' ? '<div class="msg-kind">Ide</div>' : ''}
               <div class="msg-content">${escapeHtml(msg.content)}</div>
-              <div style="font-size: 11px; color: #000080; margin-top: 2px; display: flex; align-items: center; gap: 3px;">
-                <svg class="win98-icon" style="width: 12px; height: 12px;"><use href="#icon-new-doc"/></svg> Klik untuk jawab / reply
-              </div>
-              <div class="msg-time">${timeStr}${editedTag}</div>
+              ${refsHtml}
             </div>
-          `;
-        } else if (msg.type === 'answer') {
-          const hasRefs = msg.references && msg.references.length > 0;
-          const refCount = hasRefs ? msg.references.length : 0;
-
-          bubbleHtml = `
-            <div class="msg-bubble msg-answer" data-msg-id="${msg.id}">
-              ${
-                msg.reply_to_content
-                  ? `<div class="reply-quote-box" data-action="scroll-to" data-target-id="${msg.reply_to_id}" style="cursor: pointer;" title="Klik untuk melihat pertanyaan asli">RE: "${escapeHtml(msg.reply_to_content)}"</div>`
-                  : ''
-              }
-              <div class="msg-header-tag" style="color: #404040; display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                <div style="display: flex; align-items: center; gap: 4px;">
-                  <svg class="win98-icon"><use href="#icon-bulb"/></svg>
-                  <span>JAWABAN</span>
-                </div>
-                <button class="msg-delete-btn" data-action="delete-msg" data-msg-id="${msg.id}" title="Hapus Pesan">
-                  <svg class="win98-icon" style="width: 12px; height: 12px;"><use href="#icon-trash"/></svg>
-                </button>
-              </div>
-              <div class="msg-content">${escapeHtml(msg.content)}</div>
-
-              <!-- References Section -->
-              <div class="msg-references-container">
-                <button class="ref-toggle-btn" data-action="toggle-refs" data-msg-id="${msg.id}" style="display: inline-flex; align-items: center; gap: 4px;">
-                  <svg class="win98-icon"><use href="#icon-link"/></svg> Referensi (${refCount})
-                </button>
-                <div class="ref-list" id="ref-list-${msg.id}" style="display: none;">
-                  ${
-                    hasRefs
-                      ? msg.references
-                          .map(
-                            (ref) => `
-                        <div class="ref-item">
-                          • <a href="${escapeHtml(ref.url)}" target="_blank" class="ref-link">
-                            ${escapeHtml(ref.title || ref.url)}
-                          </a>
-                          <span style="color:#CC0000; cursor:pointer;" data-action="delete-ref" data-ref-id="${ref.id}">[x]</span>
-                        </div>
-                      `
-                          )
-                          .join('')
-                      : '<div style="font-size: 11px; color:#808080;">Belum ada referensi link.</div>'
-                  }
-                  <button class="ref-add-btn" data-action="add-ref" data-msg-id="${msg.id}">
-                    + Tambah Referensi Link
-                  </button>
-                </div>
-              </div>
-
-              <div class="msg-time">${timeStr}${editedTag}</div>
-            </div>
-          `;
-        } else {
-          // Idea bubble
-          bubbleHtml = `
-            <div class="msg-bubble msg-idea" data-msg-id="${msg.id}">
-              <div class="msg-header-tag" style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                <div style="display: flex; align-items: center; gap: 4px;">
-                  <svg class="win98-icon"><use href="#icon-bulb"/></svg>
-                  <span>IDE / CATATAN</span>
-                </div>
-                <button class="msg-delete-btn" data-action="delete-msg" data-msg-id="${msg.id}" title="Hapus Pesan">
-                  <svg class="win98-icon" style="width: 12px; height: 12px;"><use href="#icon-trash"/></svg>
-                </button>
-              </div>
-              <div class="msg-content">${escapeHtml(msg.content)}</div>
-              <div class="msg-time">${timeStr}${editedTag}</div>
-            </div>
-          `;
-        }
-
-        return dateDividerHtml + bubbleHtml;
+            ${isUnanswered ? '<button type="button" class="win98-btn">Jawab</button>' : ''}
+            <button type="button" class="icon-btn" data-action="open-menu" aria-label="Menu pesan"><svg class="win98-icon" aria-hidden="true"><use href="#icon-dots"/></svg></button>
+          </div>
+        `;
       })
       .join('');
 
@@ -671,26 +559,4 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-}
-
-function formatDateDivider(dateObj) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-
-  const targetDate = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
-
-  if (targetDate.getTime() === today.getTime()) {
-    return 'Hari Ini';
-  } else if (targetDate.getTime() === yesterday.getTime()) {
-    return 'Kemarin';
-  } else {
-    return dateObj.toLocaleDateString('id-ID', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-  }
 }

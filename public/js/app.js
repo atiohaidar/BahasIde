@@ -4,15 +4,13 @@ import { ChatManager } from './chat.js';
 import { ContextMenuManager } from './contextmenu.js';
 import { IdeFinalManager } from './idefinal.js';
 
-export function showConfirm(message, title = 'BahasIde - Konfirmasi', iconId = 'icon-warning') {
+export function showConfirm(message, title, yesLabel = 'Ya') {
   return new Promise((resolve) => {
     const modal = document.getElementById('modal-confirm');
     const titleEl = document.getElementById('modal-confirm-title');
     const msgEl = document.getElementById('modal-confirm-msg');
-    const iconEl = document.getElementById('modal-confirm-icon');
     const btnYes = document.getElementById('modal-confirm-btn-yes');
     const btnNo = document.getElementById('modal-confirm-btn-no');
-    const btnClose = document.getElementById('modal-confirm-close-top');
 
     if (!modal || !btnYes || !btnNo) {
       resolve(window.confirm(message));
@@ -21,13 +19,7 @@ export function showConfirm(message, title = 'BahasIde - Konfirmasi', iconId = '
 
     if (titleEl) titleEl.textContent = title;
     if (msgEl) msgEl.innerHTML = message;
-    if (iconEl) {
-      if (iconId.startsWith('icon-')) {
-        iconEl.innerHTML = `<svg class="win98-icon" style="width: 28px; height: 28px;"><use href="#${iconId}"/></svg>`;
-      } else {
-        iconEl.textContent = iconId;
-      }
-    }
+    btnYes.textContent = yesLabel;
 
     modal.style.display = 'flex';
 
@@ -35,7 +27,6 @@ export function showConfirm(message, title = 'BahasIde - Konfirmasi', iconId = '
       modal.style.display = 'none';
       btnYes.removeEventListener('click', onYes);
       btnNo.removeEventListener('click', onNo);
-      if (btnClose) btnClose.removeEventListener('click', onNo);
       resolve(result);
     }
 
@@ -44,22 +35,17 @@ export function showConfirm(message, title = 'BahasIde - Konfirmasi', iconId = '
 
     btnYes.addEventListener('click', onYes);
     btnNo.addEventListener('click', onNo);
-    if (btnClose) btnClose.addEventListener('click', onNo);
   });
 }
 
 let toastTimer = null;
-export function showToast(message, iconId = 'icon-info', durationMs = 2500) {
+export function showToast(message, durationMs = 2500) {
   const toastEl = document.getElementById('win98-toast');
   const msgEl = document.getElementById('toast-message');
-  const iconEl = document.getElementById('toast-icon');
 
   if (!toastEl || !msgEl) return;
 
   msgEl.textContent = message;
-  if (iconEl) {
-    iconEl.innerHTML = `<use href="#${iconId}"/>`;
-  }
 
   toastEl.style.display = 'flex';
 
@@ -69,31 +55,20 @@ export function showToast(message, iconId = 'icon-info', durationMs = 2500) {
   }, durationMs);
 }
 
-export function showPrompt(message, title = 'BahasIde - Prompt', iconId = 'icon-info', defaultValue = '') {
+export function showPrompt(title, defaultValue = '') {
   return new Promise((resolve) => {
     const modal = document.getElementById('modal-prompt');
     const titleEl = document.getElementById('modal-prompt-title');
-    const msgEl = document.getElementById('modal-prompt-msg');
     const inputEl = document.getElementById('modal-prompt-input');
-    const iconEl = document.getElementById('modal-prompt-icon');
     const btnOk = document.getElementById('modal-prompt-btn-ok');
     const btnCancel = document.getElementById('modal-prompt-btn-cancel');
-    const btnClose = document.getElementById('modal-prompt-close-top');
 
     if (!modal || !btnOk || !btnCancel || !inputEl) {
-      resolve(window.prompt(message, defaultValue));
+      resolve(window.prompt(title, defaultValue));
       return;
     }
 
     if (titleEl) titleEl.textContent = title;
-    if (msgEl) msgEl.innerHTML = message;
-    if (iconEl) {
-      if (iconId.startsWith('icon-')) {
-        iconEl.innerHTML = `<svg class="win98-icon" style="width: 28px; height: 28px;"><use href="#${iconId}"/></svg>`;
-      } else {
-        iconEl.textContent = iconId;
-      }
-    }
     inputEl.value = defaultValue;
 
     modal.style.display = 'flex';
@@ -103,7 +78,6 @@ export function showPrompt(message, title = 'BahasIde - Prompt', iconId = 'icon-
       modal.style.display = 'none';
       btnOk.removeEventListener('click', onOk);
       btnCancel.removeEventListener('click', onCancel);
-      if (btnClose) btnClose.removeEventListener('click', onCancel);
       resolve(result);
     }
 
@@ -112,7 +86,6 @@ export function showPrompt(message, title = 'BahasIde - Prompt', iconId = 'icon-
 
     btnOk.addEventListener('click', onOk);
     btnCancel.addEventListener('click', onCancel);
-    if (btnClose) btnClose.addEventListener('click', onCancel);
   });
 }
 
@@ -121,7 +94,21 @@ window.showToast = showToast;
 window.showPrompt = showPrompt;
 
 document.addEventListener('DOMContentLoaded', async () => {
-  // Global modal close button handler (for 'X' in top-right of Win98 modals)
+  // Menus: [data-menu] opens one. It closes on a choice or a click outside,
+  // in the capture phase so it is gone before the chosen action runs
+  document.querySelectorAll('[data-menu]').forEach((btn) => {
+    const menu = document.getElementById(btn.getAttribute('data-menu'));
+    btn.addEventListener('click', () => menu.showModal());
+    menu.addEventListener('change', () => menu.close());
+    menu.addEventListener('click', (e) => {
+      const box = menu.getBoundingClientRect();
+      const outside = e.target === menu
+        && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom);
+      if (outside || e.target.closest('button')) menu.close();
+    }, true);
+  });
+
+  // Global modal close button handler
   document.querySelectorAll('.modal-close-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       const modal = e.target.closest('.win98-modal-overlay');
@@ -130,41 +117,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Verify auth session
-  let currentUser = null;
   try {
     const authData = await api.getMe();
     if (!authData || !authData.user) {
       window.location.href = '/login.html';
       return;
     }
-    currentUser = authData.user;
   } catch (err) {
     window.location.href = '/login.html';
     return;
   }
 
-  // Update status bar username
-  const statusUserEl = document.getElementById('status-user-info');
-  if (statusUserEl) {
-    statusUserEl.textContent = `User: ${currentUser.username}`;
-  }
-
-  // Status bar update callback
-  function handleStatsUpdate(stats) {
-    const statusDiscussionEl = document.getElementById('status-discussion-info');
-    const statusModeEl = document.getElementById('status-mode-info');
-
-    if (statusDiscussionEl) {
-      statusDiscussionEl.textContent = `Diskusi: ${stats.discussionTitle} | ${stats.totalQuestions} Pertanyaan | ${stats.unansweredQuestions} Belum Dijawab`;
-    }
-
-    if (statusModeEl) {
-      statusModeEl.textContent = `BahasIde v1.0 | Mode: ${stats.mode.toUpperCase()}`;
-    }
-  }
-
   // Initialize Chat Manager
-  const chatManager = new ChatManager(handleStatsUpdate);
+  const chatManager = new ChatManager();
 
   // Initialize Ide Final Manager
   const ideFinalManager = new IdeFinalManager(chatManager);
@@ -179,7 +144,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     chatManager.setDiscussion(selectedDiscussion);
   });
 
-  // Initialize Custom Win98 Context Menu (Right Click)
+  // Context menu (right click, or the dots button)
   const contextMenuManager = new ContextMenuManager(sidebarManager, chatManager);
 
   // Load initial discussions
@@ -188,11 +153,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Menu / Toolbar Logout button & Alt+Q Shortcut
   const logoutBtnEl = document.getElementById('btn-logout');
   const triggerLogout = async () => {
-    const confirmed = await showConfirm(
-      'Apakah Anda yakin ingin <b>Logout / Keluar dari Akun</b> BahasIde?',
-      'BahasIde - Konfirmasi Logout Akun',
-      'icon-logout'
-    );
+    const confirmed = await showConfirm('', 'Logout?', 'Logout');
     if (confirmed) {
       try {
         await api.logout();
@@ -217,6 +178,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  // Edit and delete the open discussion
+  document.getElementById('btn-edit-discussion').addEventListener('click', () => {
+    if (!sidebarManager.activeDiscussionId) {
+      chatManager.showAlert('Pilih diskusi terlebih dahulu.');
+      return;
+    }
+    sidebarManager.openEditDiscussionModal(sidebarManager.activeDiscussionId);
+  });
+  document.getElementById('btn-delete-discussion').addEventListener('click', () => sidebarManager.handleDeleteDiscussion());
+
   // Help / About menu
   const helpBtnEl = document.getElementById('btn-help');
   if (helpBtnEl) {
@@ -225,12 +196,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       const alertMsg = document.getElementById('modal-alert-msg');
       if (alertModal && alertMsg) {
         alertMsg.innerHTML = `
-          <b>BahasIde v1.0</b> — Brainstorming metode Socrates.<br><br>
-          • Mengumpulkan pertanyaan terlebih dahulu.<br>
-          • Klik pertanyaan untuk menjawab (Reply).<br>
-          • Pesan tanpa reply di mode Jawab otomatis menjadi Ide.<br>
-          • Tambahkan referensi link pada jawaban.<br>
-          • Export hasil diskusi ke format Markdown / Text.
+          <h2>Bantuan</h2>
+          <ul>
+            <li>Pilih pertanyaan untuk menjawabnya.</li>
+            <li>Jawaban tanpa pertanyaan disimpan sebagai ide.</li>
+            <li>Referensi ditambahkan lewat menu jawaban.</li>
+            <li>Alt+T tanya, Alt+J jawab, Enter kirim, Shift+Enter baris baru.</li>
+          </ul>
         `;
         alertModal.style.display = 'flex';
       }

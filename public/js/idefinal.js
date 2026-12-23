@@ -5,7 +5,7 @@ import { api } from './api.js';
  * Handles: headings, bold, italic, blockquotes, links, lists, code blocks, inline code, hr, paragraphs.
  */
 function renderMarkdown(md) {
-  if (!md) return '<p style="color:#808080; font-style:italic;">(Belum ada konten. Mulai menulis di editor...)</p>';
+  if (!md) return '<p class="ide-empty">Belum ada isi</p>';
 
   let html = md;
 
@@ -263,6 +263,7 @@ export class IdeFinalManager {
 
   markDirty() {
     this.isDirty = true;
+    if (this.panelEl) this.panelEl.classList.add('dirty');
     if (this.dirtyIndicatorEl) {
       this.dirtyIndicatorEl.style.display = 'inline';
     }
@@ -270,6 +271,7 @@ export class IdeFinalManager {
 
   clearDirty() {
     this.isDirty = false;
+    if (this.panelEl) this.panelEl.classList.remove('dirty');
     if (this.dirtyIndicatorEl) {
       this.dirtyIndicatorEl.style.display = 'none';
     }
@@ -293,12 +295,12 @@ export class IdeFinalManager {
       this.updateLastSaved(new Date().toISOString());
 
       if (window.showToast) {
-        window.showToast('Ide Final berhasil disimpan!', 'icon-floppy');
+        window.showToast('Disimpan');
       }
     } catch (err) {
       console.error('Failed to save Ide Final:', err);
       if (window.showToast) {
-        window.showToast('Gagal menyimpan Ide Final', 'icon-warning');
+        window.showToast('Gagal menyimpan. Coba lagi.');
       }
     }
   }
@@ -309,7 +311,7 @@ export class IdeFinalManager {
     try {
       await navigator.clipboard.writeText(this.editorEl.value);
       if (window.showToast) {
-        window.showToast('Markdown berhasil di-copy ke clipboard!', 'icon-check');
+        window.showToast('Disalin');
       }
     } catch (err) {
       console.error('Copy failed:', err);
@@ -317,7 +319,7 @@ export class IdeFinalManager {
       this.editorEl.select();
       document.execCommand('copy');
       if (window.showToast) {
-        window.showToast('Markdown di-copy ke clipboard!', 'icon-check');
+        window.showToast('Disalin');
       }
     }
   }
@@ -329,9 +331,9 @@ export class IdeFinalManager {
 
     if (currentContent) {
       const confirmed = await window.showConfirm(
-        'Editor sudah berisi konten. <b>Import dari Chat</b> akan <b>menimpa</b> isi editor saat ini. Lanjutkan?',
-        'BahasIde - Konfirmasi Import',
-        'icon-warning'
+        'Isi editor sekarang akan ditimpa.',
+        'Import dari chat?',
+        'Timpa'
       );
       if (!confirmed) return;
     }
@@ -345,12 +347,12 @@ export class IdeFinalManager {
       this.markDirty();
 
       if (window.showToast) {
-        window.showToast('Berhasil import dari chat! Silakan edit sesuai kebutuhan.', 'icon-check');
+        window.showToast('Chat diimpor');
       }
     } catch (err) {
       console.error('Import failed:', err);
       if (window.showToast) {
-        window.showToast('Gagal import dari chat', 'icon-warning');
+        window.showToast('Gagal import dari chat. Coba lagi.');
       }
     }
   }
@@ -381,21 +383,21 @@ export class IdeFinalManager {
       case 'split':
         this.editorPaneEl.style.display = 'flex';
         this.previewPaneEl.style.display = 'flex';
-        this.viewToggleBtnEl.innerHTML = `<svg class="win98-icon"><use href="#icon-help"/></svg> Split`;
+        this.viewToggleBtnEl.textContent = 'Split';
         break;
       case 'editor':
         this.editorPaneEl.style.display = 'flex';
         this.previewPaneEl.style.display = 'none';
-        this.viewToggleBtnEl.innerHTML = mobile
-          ? `👁 Lihat Preview`
-          : `<svg class="win98-icon"><use href="#icon-help"/></svg> Editor`;
+        this.viewToggleBtnEl.textContent = mobile
+          ? 'Preview'
+          : 'Editor';
         break;
       case 'preview':
         this.editorPaneEl.style.display = 'none';
         this.previewPaneEl.style.display = 'flex';
-        this.viewToggleBtnEl.innerHTML = mobile
-          ? `📝 Kembali Edit`
-          : `<svg class="win98-icon"><use href="#icon-help"/></svg> Preview`;
+        this.viewToggleBtnEl.textContent = mobile
+          ? 'Edit'
+          : 'Preview';
         break;
     }
   }
@@ -412,9 +414,9 @@ export class IdeFinalManager {
       const d = new Date(isoDate);
       const pad = (n) => String(n).padStart(2, '0');
       const formatted = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-      this.lastSavedEl.textContent = `Terakhir disimpan: ${formatted}`;
+      this.lastSavedEl.textContent = `Disimpan ${formatted}`;
     } catch {
-      this.lastSavedEl.textContent = 'Terakhir disimpan';
+      this.lastSavedEl.textContent = 'Disimpan';
     }
   }
 }
